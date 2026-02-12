@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FormFill Pro</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <div class="logo">
+        <span class="logo-icon">⚡</span>
+        <h1>FormFill Pro</h1>
+      </div>
+      <div class="actions">
+        <button id="settings-btn" class="icon-btn" title="Settings">⚙️</button>
+      </div>
+    </header>
+
+    <nav class="app-nav">
+      <button class="nav-btn active" data-tab="profiles">Profiles</button>
+      <button class="nav-btn" data-tab="learning">
+        Learning
+        <span id="learning-badge" class="badge" style="display: none;">0</span>
+      </button>
+    </nav>
+
+    <main class="app-content">
+      <!-- Profiles Tab -->
+      <section id="tab-profiles" class="tab-content active">
+        <div id="profile-list-container">
+          <!-- Profile list injected here -->
+        </div>
+        <button id="add-profile-btn" class="fab">+</button>
+      </section>
+
+      <!-- Learning Tab -->
+      <section id="tab-learning" class="tab-content">
+        <div id="learning-queue-container">
+          <!-- Learning items injected here -->
+          <div class="empty-state">
+            <p>No new fields to review</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Profile Editor (Overlay) -->
+      <div id="profile-editor" class="overlay hidden">
+        <div class="overlay-header">
+          <h2 id="editor-title">New Profile</h2>
+          <button id="close-editor-btn" class="icon-btn">&times;</button>
+        </div>
+        <div class="overlay-content">
+          <form id="profile-form">
+            <input type="hidden" id="profile-id">
+            
+            <div class="form-group">
+              <label>Profile Name</label>
+              <input type="text" id="profile-name" required placeholder="e.g., Personal, Work">
+            </div>
+
+            <div class="form-section">
+              <h3>Personal Info</h3>
+              <div class="form-group">
+                <label>Full Name</label>
+                <input type="text" name="fullName" placeholder="John Doe">
+              </div>
+              <div class="form-group">
+                <label>Email</label>
+                <input type="email" name="email" placeholder="john@example.com">
+              </div>
+              <div class="form-group">
+                <label>Phone</label>
+                <input type="tel" name="phone" placeholder="+1234567890">
+              </div>
+            </div>
+
+            <div class="form-section">
+              <h3>Academic / Work</h3>
+              <div class="form-group">
+                <label>Organization/College</label>
+                <input type="text" name="college" placeholder="MIT">
+              </div>
+              <div class="form-group">
+                <label>ID/Roll Number</label>
+                <input type="text" name="rollNumber" placeholder="123456">
+              </div>
+            </div>
+
+             <div class="form-section">
+              <h3>Address</h3>
+              <div class="form-group">
+                <label>City</label>
+                <input type="text" name="city">
+              </div>
+            </div>
+            
+            <div class="form-section">
+              <h3>Additional Data (JSON)</h3>
+              <div class="form-group">
+                  <label>Custom Fields</label>
+                  <textarea id="custom-json" rows="4" placeholder='{"github": "user", "linkedin": "..."}'></textarea>
+                  <small>Enter valid JSON for extra fields</small>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">Save Profile</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
