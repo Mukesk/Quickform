@@ -1,6 +1,6 @@
 {
     "manifest_version": 3,
-    "name": "FormFill Pro - Smart Google Forms Autofill",
+    "name": "Quickform - Smart Google Forms Autofill",
     "version": "1.0.0",
     "description": "Intelligent auto-fill for Google Forms with learning capabilities",
     "permissions": [
