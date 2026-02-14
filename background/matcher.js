@@ -8,6 +8,19 @@ export class FieldMatcher {
 
     // Main matching function
     async findMatch(fieldLabel, profileData, mappings, strategy = 'fuzzy') {
+        // Hard block for garbage labels that sneak past detector
+        const blacklist = [
+            'your answer',
+            'press ⌘+c to copy',
+            'press ctrl+c to copy',
+            'option 1',
+            'untitled question'
+        ];
+
+        if (blacklist.some(b => fieldLabel.toLowerCase().includes(b))) {
+            return { match: false, reason: 'blacklisted' };
+        }
+
         const normalizedLabel = this.normalize(fieldLabel);
 
         // Flatten profile data to include customFields
@@ -134,6 +147,9 @@ export class FieldMatcher {
         // Check fuzzy cache in mappings
         if (mappings && mappings._fuzzyCache) {
             for (const [cacheKey, profileKeys] of Object.entries(mappings._fuzzyCache)) {
+                // Ignore very short or empty keys which cause false positives
+                if (cacheKey.length < 3) continue;
+
                 if (label.includes(cacheKey) || cacheKey.includes(label)) {
                     for (const profileKey of profileKeys) {
                         if (profileData[profileKey]) {
@@ -143,7 +159,8 @@ export class FieldMatcher {
                                     match: true,
                                     value: profileData[profileKey],
                                     confidence: cacheConfidence,
-                                    key: profileKey
+                                    key: profileKey,
+                                    source: 'fuzzy_cache(' + cacheKey + ')'
                                 };
                             }
                         }

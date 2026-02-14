@@ -65,6 +65,19 @@ export class GoogleFormDetector {
             }
 
             if (label) {
+                const blacklist = [
+                    'your answer',
+                    'option 1',
+                    'add option',
+                    'press ⌘+c to copy',
+                    'untitled question'
+                ];
+
+                if (blacklist.some(b => label.toLowerCase().includes(b))) {
+                    console.log('[FormFill] Generic detection ignoring blacklisted label:', label);
+                    return;
+                }
+
                 fields.push({
                     id: `field_gen_${index}`,
                     label: label,
@@ -147,25 +160,63 @@ export class GoogleFormDetector {
     }
 
     extractLabel(container) {
-        // Primary label location
-        const titleElement = container.querySelector('.freebirdFormviewerComponentsQuestionBaseTitle');
-        if (titleElement) {
-            // Remove asterisk for required fields
-            const span = titleElement.querySelector('span[dir="auto"]');
-            return span ? span.textContent.trim() : titleElement.textContent.replace('*', '').trim();
-        }
+        const blacklist = [
+            'your answer',
+            'option 1',
+            'add option',
+            'press ⌘+c to copy',
+            'press ctrl+c to copy',
+            'untitled question'
+        ];
 
-        // Fallback: check for aria-label
-        const input = container.querySelector('input, textarea, select');
-        if (input) {
-            const ariaLabelledBy = input.getAttribute('aria-labelledby');
-            if (ariaLabelledBy) {
-                const labelElement = document.getElementById(ariaLabelledBy);
-                if (labelElement) return labelElement.textContent.trim();
+        let label = null;
+
+        // Modern Google Forms Selectors (2024+)
+        const titleSelectors = [
+            '.M7eMe', // Most common text span
+            '.HoXoMd[role="heading"]', // Heading container
+            '.freebirdFormviewerComponentsQuestionBaseTitle' // Legacy
+        ];
+
+        for (const selector of titleSelectors) {
+            const el = container.querySelector(selector);
+            if (el) {
+                // If it's the heading container, look for the text span inside or use own text
+                // Also remove * for required
+                const text = el.innerText.replace(/\*/g, '').trim();
+                if (text) {
+                    label = text;
+                    break;
+                }
             }
         }
 
-        return null;
+        // Fallback: check for aria-label on input
+        if (!label) {
+            const input = container.querySelector('input, textarea, select');
+            if (input) {
+                // check aria-labelledby
+                const ariaLabelledBy = input.getAttribute('aria-labelledby');
+                if (ariaLabelledBy) {
+                    // Start splitting by space to find the label ID (usually the first one)
+                    const ids = ariaLabelledBy.split(/\s+/);
+                    for (const id of ids) {
+                        const labelElement = document.getElementById(id);
+                        if (labelElement) {
+                            label = labelElement.textContent.replace(/\*/g, '').trim();
+                            if (label) break;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (label && blacklist.some(b => label.toLowerCase().includes(b))) {
+            console.log('[FormFill] Blacklisted field ignored:', label);
+            return null;
+        }
+
+        return label;
     }
 
     extractDescription(container) {

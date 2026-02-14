@@ -9,10 +9,55 @@ const learner = new FieldLearner();
 
 // Initialize on install
 chrome.runtime.onInstalled.addListener(async (details) => {
-    if (details.reason === 'install') {
+    if (details.reason === 'install' || details.reason === 'update') {
         // Set default settings
         await storage.saveSettings(CONSTANTS.Defaults.SETTINGS);
-        console.log('[FormFill] Extension installed and initialized');
+
+        // Cleanup bad mappings (aggressive scan)
+        const mappings = await storage.getMappings();
+        let changed = false;
+
+        console.log('[FormFill] key scan starting. Mappings count:', Object.keys(mappings).length);
+
+        // Iterate ALL keys to find partial matches
+        Object.keys(mappings).forEach(key => {
+            const lowerKey = key.toLowerCase();
+            if (lowerKey.includes('your answer') ||
+                lowerKey.includes('press c to copy') ||
+                lowerKey.includes('press ⌘') ||
+                lowerKey.includes('option 1') ||
+                lowerKey.includes('untitled question')) {
+
+                console.log('[FormFill] REMOVING BAD MAPPING:', key);
+                delete mappings[key];
+                changed = true;
+            }
+        });
+
+        // Deep clean fuzzy cache
+        if (mappings._fuzzyCache) {
+            console.log('[FormFill] Scanning fuzzy cache...');
+            Object.keys(mappings._fuzzyCache).forEach(key => {
+                const lowerKey = key.toLowerCase();
+                if (lowerKey.includes('your answer') ||
+                    lowerKey.includes('press c to copy') ||
+                    lowerKey.includes('press ⌘') ||
+                    lowerKey.includes('option 1') ||
+                    lowerKey.includes('untitled question')) {
+
+                    console.log('[FormFill] REMOVING BAD FUZZY CACHE:', key);
+                    delete mappings._fuzzyCache[key];
+                    changed = true;
+                }
+            });
+        }
+
+        if (changed) {
+            await storage.saveMappings(mappings);
+            console.log('[FormFill] Cleaned up bad mappings. New count:', Object.keys(mappings).length);
+        }
+
+        console.log('[FormFill] Extension initialized/updated');
     }
 });
 
@@ -51,14 +96,20 @@ async function handleMessage(message, sender, sendResponse) {
 }
 
 async function handleFieldsDetected(fields, tab) {
+    console.log('[FormFill] handleFieldsDetected called with', fields.length, 'fields');
     const profile = await getActiveProfile();
-    if (!profile) return; // No active profile, can't match
+    if (!profile) {
+        console.warn('[FormFill] No active profile found. Learning/Matching aborted.');
+        // Notify user about missing profile?
+        return;
+    }
 
     const mappings = await storage.getMappings();
     const settings = await storage.getSettings();
 
     console.log('[FormFill] Handling detected fields:', fields.length);
     console.log('[FormFill] Settings:', settings);
+    console.log('[FormFill] Mappings:', mappings);
 
     // Match fields
     const matches = [];
@@ -82,6 +133,14 @@ async function handleFieldsDetected(fields, tab) {
         }
     }
 
+    console.log('[FormFill] Matches found:', matches.length);
+    if (matches.length > 0) {
+        matches.forEach(m => {
+            console.log(`[FormFill] MATCH: "${m.field.label}" -> "${m.matchResult.key}" (Confidence: ${m.matchResult.confidence})`);
+        });
+    }
+    console.log('[FormFill] Unknown fields:', unknownFields.length);
+
     // Send matches back to content script to display FAB/Notification
     if (matches.length > 0) {
         chrome.tabs.sendMessage(tab.id, {
@@ -92,20 +151,15 @@ async function handleFieldsDetected(fields, tab) {
 
     // Handle learning for unknown fields
     if (settings.learningMode && unknownFields.length > 0) {
-        console.log('[FormFill] Processing unknown fields:', unknownFields.length);
-        const existingMappings = await storage.getMappings();
-
-        /*
-          We only add to learning queue if we have pending items logic 
-          or if we want to aggressively learn.
-          For now, let's just log or simplified queue adding.
-          In a real scenario, we might want to check if it's already ignored.
-        */
+        console.log('[FormFill] Processing unknown fields from URL:', tab.url);
 
         for (const unknown of unknownFields) {
+            // Suggest mappings based on profile data
             const suggestions = await learner.suggestMappings(unknown, profile.data);
-            // Always add to queue, even if no suggestions, so user can manually map
-            console.log('[FormFill] Adding to learning queue:', unknown.label);
+
+            console.log(`[FormFill] Suggesting for "${unknown.label}":`, suggestions);
+
+            // Always add to queue
             await learner.addToLearningQueue(unknown, suggestions, {
                 url: tab.url,
                 title: tab.title

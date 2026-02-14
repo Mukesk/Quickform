@@ -73,13 +73,20 @@ export class UIInjector {
     }
 
     handleFABAction(action) {
-        switch (action) {
-            case 'fill':
-                chrome.runtime.sendMessage({ type: 'TRIGGER_AUTOFILL' });
-                break;
-            case 'profiles':
-                chrome.runtime.sendMessage({ type: 'OPEN_PROFILE_SELECTOR' });
-                break;
+        try {
+            switch (action) {
+                case 'fill':
+                    chrome.runtime.sendMessage({ type: 'TRIGGER_AUTOFILL' });
+                    break;
+                case 'profiles':
+                    chrome.runtime.sendMessage({ type: 'OPEN_PROFILE_SELECTOR' });
+                    break;
+            }
+        } catch (error) {
+            console.error('[FormFill] Connection lost:', error);
+            if (error.message.includes('Extension context invalidated')) {
+                alert('FormFill Extension was updated. Please reload the page to continue.');
+            }
         }
     }
 
